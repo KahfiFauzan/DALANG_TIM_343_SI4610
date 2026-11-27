@@ -2,16 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Faq;
 use Illuminate\Http\Request;
 
-class FaqController
+class FaqController extends Controller
 {
     /**
      * Display a listing of the resource.
      */
     public function index()
     {
-        //
+        $faqs = Faq::query()
+            ->whereNotNull('question')
+            ->whereNotNull('answer')
+            ->latest()
+            ->get();
+
+        return view('faq.index', compact('faqs'));
     }
 
     /**

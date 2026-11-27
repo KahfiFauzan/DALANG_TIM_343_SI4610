@@ -2,6 +2,9 @@
 
 use Illuminate\Support\Str;
 
+$appUrl = env('APP_URL', 'http://localhost');
+$isSecure = str_starts_with($appUrl, 'https://');
+
 return [
 
     /*
@@ -32,7 +35,7 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    'lifetime' => env('SESSION_LIFETIME', 120),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 
@@ -169,7 +172,7 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    'secure' => $isSecure,
 
     /*
     |--------------------------------------------------------------------------
@@ -199,7 +202,7 @@ return [
     |
     */
 
-    'same_site' => env('SESSION_SAME_SITE', 'lax'),
+    'same_site' => $isSecure ? 'none' : 'lax',
 
     /*
     |--------------------------------------------------------------------------
