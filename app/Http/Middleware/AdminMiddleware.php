@@ -19,6 +19,6 @@ class AdminMiddleware
         if (Auth::user()->usertype == "admin") {
             return $next($request);
         }
-        return redirect()->back();
+        abort(403, 'Hanya admin yang dapat mengakses halaman ini.');
     }
 }

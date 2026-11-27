@@ -34,6 +34,12 @@
                     <x-nav-link :href="Auth::user()->usertype == 'admin' ? url('/admin/dashboard') : url('/dashboard')" :active="request()->is('dashboard') || request()->is('admin/dashboard')">
                         {{ __('Dashboard') }}
                     </x-nav-link>
+                    <form method="POST" action="{{ route('logout') }}" class="flex items-center">
+                        @csrf
+                        <button type="submit" class="inline-flex items-center border border-red-200 rounded-md px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50">
+                            Keluar
+                        </button>
+                    </form>
                 @else
                     <x-nav-link :href="route('login')" :active="request()->routeIs('login')">
                         {{ __('Login') }}

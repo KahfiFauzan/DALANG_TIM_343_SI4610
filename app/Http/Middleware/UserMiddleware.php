@@ -20,6 +20,6 @@ class UserMiddleware
             return $next($request);
         }
 
-        return redirect()->back();
+        abort(403, 'Hanya pengguna yang dapat mengakses halaman ini.');
     }
 }
