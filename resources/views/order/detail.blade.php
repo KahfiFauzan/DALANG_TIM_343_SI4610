@@ -1,8 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            {{ __('Rincian Pembelian') }}
-        </h2>
+        <h2 class="font-semibold text-xl text-gray-800 leading-tight">Rincian Pembelian</h2>
     </x-slot>
 
     <div class="py-5 bg-white">
@@ -10,29 +8,29 @@
             <div class="border border-success rounded-4 p-4">
                 <h3 class="mb-4">Detail Pesanan</h3>
 
+                @if(session('error'))
+                    <div class="alert alert-danger">{{ session('error') }}</div>
+                @endif
+
                 <p><strong>Invoice Number:</strong> {{ $order->invoice_number }}</p>
                 <p><strong>Nama Produk:</strong> {{ $order->catalog->nama }}</p>
                 <p><strong>Jumlah:</strong> {{ $order->quantity }}</p>
-                <p><strong>Total Harga:</strong> Rp. {{ number_format($order->total_price, 0, ',', '.') }}</p>
+                <p><strong>Total Harga:</strong> Rp {{ number_format($order->total_price, 0, ',', '.') }}</p>
                 <p><strong>Status:</strong> {{ ucfirst($order->status) }}</p>
-
                 <hr class="my-4">
 
                 <h4 class="mb-3">Alamat Pengiriman</h4>
-                <p>
-                    @if($order->address)
-                        {{ $order->address }}
-                    @else
-                        Alamat pengiriman belum tersedia.
-                    @endif
-                </p>
-    
+                <p>{{ $order->address ?: 'Alamat pengiriman belum tersedia.' }}</p>
+
                 <div class="text-end">
-                    @if($order->status === 'pending')
-                        <button id="pay-button" class="btn btn-success px-4 py-2 fw-bold">Bayar Sekarang</button>
-                    @else
-                        <button type="button" class="btn btn-outline-secondary px-4 py-2 fw-bold" onclick="location.href='{{ route('order.index') }}'">Kembali</button>
+                    @if($order->status === 'pending' && $snapToken)
+                        <button id="pay-button" type="button" class="btn btn-success px-4 py-2 fw-bold">Bayar Sekarang</button>
+                    @elseif($order->status === 'pending')
+                        <div class="alert alert-warning text-start">
+                            Pembayaran belum dapat diproses. Periksa konfigurasi Midtrans atau coba muat ulang halaman.
+                        </div>
                     @endif
+                    <a href="{{ route('order.index') }}" class="btn btn-outline-secondary px-4 py-2 fw-bold">Daftar Pesanan</a>
                 </div>
 
                 @if($order->status === 'settlement' && !$order->rating)
@@ -42,12 +40,9 @@
                             @csrf
                             <div class="mb-3">
                                 <label class="form-label">Rating (1-5)</label>
-                                <div class="rating-stars mb-2">
-                                    @for($i = 1; $i <= 5; $i++)
-                                        <input type="radio" name="rating" value="{{ $i }}" id="star{{ $i }}" required>
-                                        <label for="star{{ $i }}">⭐</label>
-                                    @endfor
-                                </div>
+                                @for($i = 1; $i <= 5; $i++)
+                                    <label><input type="radio" name="rating" value="{{ $i }}" required> {{ $i }} ⭐</label>
+                                @endfor
                             </div>
                             <div class="mb-3">
                                 <label for="review" class="form-label">Review</label>
@@ -58,51 +53,46 @@
                     </div>
                 @elseif($order->rating)
                     <div class="mt-4">
-                        <h4 class="mb-3">Rating Anda</h4>
-                        <div class="d-flex align-items-center mb-2">
-                            @for($i = 1; $i <= $order->rating; $i++)
-                                <span class="text-warning">⭐</span>
-                            @endfor
-                        </div>
+                        <h4>Rating Anda</h4>
+                        <p>{{ $order->rating }} / 5 ⭐</p>
                         <p><strong>Review:</strong> {{ $order->review }}</p>
-                        
-                        @if(session('success'))
-                            <div class="alert alert-success text-center mt-4">
-                                <h4 class="alert-heading">Terima Kasih! 🎉</h4>
-                                <p>Rating dan review Anda telah berhasil disimpan.</p>
-                                <hr>
-                                <p class="mb-0">Terima kasih telah berbelanja di toko kami.</p>
-                                <div class="mt-3">
-                                    <a href="{{ route('user.catalog') }}" class="btn btn-success">Kembali Berbelanja</a>
-                                </div>
-                            </div>
-                        @endif
                     </div>
+                @endif
+                @if(session('success'))
+                    <div class="alert alert-success mt-4">{{ session('success') }}</div>
                 @endif
             </div>
         </div>
     </div>
 
-    <script src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ config('services.midtrans.client_key') }}"></script>
-    <script>
-        const payButton = document.getElementById('pay-button');
-        payButton.addEventListener('click', function () {
-            snap.pay('{{ $snapToken }}', {
-                onSuccess: function(result){
-                    alert('Pembayaran berhasil!');
-                    window.location.href = '/user/dashboard';
-                },
-                onPending: function(result){
-                    alert('Pembayaran tertunda.');
-                    window.location.href = '/user/dashboard';
-                },
-                onError: function(result){
-                    alert('Pembayaran gagal.');
-                },
-                onClose: function(){
-                    alert('Anda menutup popup pembayaran tanpa menyelesaikan pembayaran.');
+    @if($order->status === 'pending' && $snapToken)
+        <script src="{{ config('services.midtrans.is_production') ? 'https://app.midtrans.com/snap/snap.js' : 'https://app.sandbox.midtrans.com/snap/snap.js' }}"
+                data-client-key="{{ config('services.midtrans.client_key') }}"></script>
+        <script>
+            const payButton = document.getElementById('pay-button');
+            payButton?.addEventListener('click', function () {
+                if (!window.snap) {
+                    alert('Layanan pembayaran belum dapat dimuat. Silakan coba lagi.');
+                    return;
                 }
+
+                const detailUrl = @js(route('order.detail', $order->id));
+                window.snap.pay(@js($snapToken), {
+                    onSuccess: function () {
+                        alert('Transaksi diterima. Status pembayaran akan diverifikasi oleh server.');
+                        window.location.href = detailUrl;
+                    },
+                    onPending: function () {
+                        window.location.href = detailUrl;
+                    },
+                    onError: function () {
+                        alert('Pembayaran gagal. Silakan coba lagi.');
+                    },
+                    onClose: function () {
+                        // Keep the pending order so it can be paid later.
+                    }
+                });
             });
-        });
-    </script>
+        </script>
+    @endif
 </x-app-layout>

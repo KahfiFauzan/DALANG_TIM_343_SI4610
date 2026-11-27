@@ -62,6 +62,10 @@
                         </div>
                     </div>
 
+                    @if(session('error'))
+                        <div class="alert alert-danger">{{ session('error') }}</div>
+                    @endif
+
                     {{-- Form Pemesanan --}}
                     <form action="{{ route('order.store') }}" method="POST" class="mt-1">
                         @csrf

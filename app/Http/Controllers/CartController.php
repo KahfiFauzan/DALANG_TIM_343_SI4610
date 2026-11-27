@@ -1,12 +1,10 @@
 <?php
-// app/Http/Controllers/CartController.php
 
 namespace App\Http\Controllers;
 
+use App\Models\Cart;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Models\Cart;
-use App\Models\Catalog;
 
 class CartController extends Controller
 {
@@ -18,44 +16,36 @@ class CartController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
-            'catalog_id' => 'required|exists:catalogs,id',
-            'jumlah' => 'required|integer|min:1',
+        $validated = $request->validate([
+            'catalog_id' => ['required', 'exists:catalogs,id'],
+            'jumlah' => ['required', 'integer', 'min:1', 'max:1000'],
         ]);
 
-        $existingItem = Cart::where('user_id', Auth::id())
-                            ->where('catalog_id', $request->catalog_id)
-                            ->first();
-
-        if ($existingItem) {
-            $existingItem->jumlah += $request->jumlah;
-            $existingItem->save();
-        } else {
-            Cart::create([
-                'user_id' => Auth::id(),
-                'catalog_id' => $request->catalog_id,
-                'jumlah' => $request->jumlah,
-            ]);
-        }
+        $cart = Cart::firstOrNew([
+            'user_id' => Auth::id(),
+            'catalog_id' => $validated['catalog_id'],
+        ]);
+        $cart->jumlah = ($cart->exists ? $cart->jumlah : 0) + (int) $validated['jumlah'];
+        $cart->save();
 
         return redirect()->route('cart')->with('success', 'Item berhasil ditambahkan ke keranjang!');
     }
 
-
     public function update(Request $request, Cart $cart)
-        {
-            $request->validate([
-                'jumlah' => 'required|integer|min:1',
-            ]);
+    {
+        abort_unless($cart->user_id === Auth::id(), 404);
 
-            $cart->update([
-                'jumlah' => $request->jumlah,
-            ]);
+        $validated = $request->validate([
+            'jumlah' => ['required', 'integer', 'min:1', 'max:1000'],
+        ]);
 
-            return redirect()->route('cart')->with('success', 'Jumlah item berhasil diperbarui.');
-        }
+        $cart->update(['jumlah' => $validated['jumlah']]);
+        return redirect()->route('cart')->with('success', 'Jumlah item berhasil diperbarui.');
+    }
+
     public function destroy(Cart $cart)
     {
+        abort_unless($cart->user_id === Auth::id(), 404);
         $cart->delete();
         return redirect()->route('cart')->with('success', 'Item dihapus dari keranjang.');
     }

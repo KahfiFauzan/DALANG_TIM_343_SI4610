@@ -11,6 +11,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\MidtransNotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RatingController;
 use App\Http\Controllers\User\ArticlesController;
@@ -25,6 +26,9 @@ Route::view('/', 'welcome')->name('home');
 Route::view('/about', 'about')->name('about');
 Route::get('/contact', [ContactController::class, 'create'])->name('contact.create');
 Route::post('/contact', [ContactController::class, 'store'])->name('contact.store');
+
+// Signed payment gateway callback. Public endpoint; signature is validated in the controller.
+Route::post('/midtrans/notification', MidtransNotificationController::class)->name('midtrans.notification');
 
 require __DIR__.'/auth.php';
 

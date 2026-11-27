@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'adminMiddleware' => AdminMiddleware::class,
         ]);
 
-        //
+        $middleware->validateCsrfTokens(except: ['midtrans/notification']);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

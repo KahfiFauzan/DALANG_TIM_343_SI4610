@@ -10,7 +10,7 @@ class ExchangeController extends Controller
 {
     public function list()
     {
-        $exchanges = Exchange::all();
+        $exchanges = Exchange::where('user_id', auth()->id())->latest()->get();
         return view('exchange_list', compact('exchanges'));
     }
 
@@ -71,7 +71,8 @@ class ExchangeController extends Controller
     public function updateStatus(Request $request, $id)
     {
         $exchange = Exchange::findOrFail($id);
-        $exchange->status = $request->status; // Ambil status baru dari form
+        $validated = $request->validate(['status' => ['required', 'in:Pending,Done']]);
+        $exchange->status = $validated['status'];
         $exchange->save();
 
         return redirect()->back()->with('success', 'Status berhasil diperbarui.');

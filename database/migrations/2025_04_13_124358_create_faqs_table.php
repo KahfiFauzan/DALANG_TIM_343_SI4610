@@ -6,24 +6,32 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
-        Schema::create('faqs', function (Blueprint $table) {
-            $table->id();
-            $table->string('question');
-            $table->text('answer');
-            $table->timestamps();
-        });
+        if (!Schema::hasTable('faqs')) {
+            Schema::create('faqs', function (Blueprint $table) {
+                $table->id();
+                $table->string('question')->nullable();
+                $table->text('answer')->nullable();
+                $table->timestamps();
+            });
+            return;
+        }
+
+        if (!Schema::hasColumn('faqs', 'question')) {
+            Schema::table('faqs', function (Blueprint $table) {
+                $table->string('question')->nullable();
+            });
+        }
+        if (!Schema::hasColumn('faqs', 'answer')) {
+            Schema::table('faqs', function (Blueprint $table) {
+                $table->text('answer')->nullable();
+            });
+        }
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('faqs');
+        // The original FAQ migration owns the table; do not delete existing FAQ data.
     }
 };

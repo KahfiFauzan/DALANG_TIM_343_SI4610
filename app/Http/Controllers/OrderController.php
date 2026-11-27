@@ -3,194 +3,137 @@
 namespace App\Http\Controllers;
 
 use App\Models\Catalog;
+use App\Models\Order;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Validator;
-use App\Models\Order;
+use Illuminate\Support\Facades\Log;
+use Illuminate\View\View;
+use Midtrans\Config;
 use Midtrans\Snap;
 use Midtrans\Transaction;
-use Midtrans\Config;
+use Throwable;
 
 class OrderController extends Controller
 {
-    public function create(Catalog $catalog)
+    public function create(Catalog $catalog): View
     {
-        // Pass the kopi (coffee product) to the view
         return view('order.create', compact('catalog'));
     }
 
     public function store(Request $request)
     {
-        // Logic to store the order data
-        $request->validate([
-            'catalog_id' => 'required|exists:catalogs,id',
-            'jumlah' => 'required|integer|min:1',
+        $validated = $request->validate([
+            'catalog_id' => ['required', 'exists:catalogs,id'],
+            'jumlah' => ['required', 'integer', 'min:1', 'max:1000'],
         ]);
 
-        $user = Auth::user();
-        $catalog = Catalog::findOrFail($request->catalog_id);
-        $quantity = $request->input('jumlah');
-        $totalPrice = $catalog->harga * $quantity;
-
-        // Generate unique invoice number
-        $invoiceNumber = 'INV' . time() . strtoupper(substr(md5(uniqid(rand(), true)), 0, 5));
-
-        $address = $user->userAddress;
-        $fullAddress = '';
-        if ($address) {
-            $fullAddress = trim(
-                ($address->address ?? '') . ', ' .
-                ($address->kecamatan ?? '') . ', ' .
-                ($address->city ?? '') . ', ' .
-                ($address->province ?? '') . ', ' .
-                ($address->postal_code ?? '')
-            );
+        if (!config('services.midtrans.server_key') || !config('services.midtrans.client_key')) {
+            return back()->withInput()->with('error', 'Pembayaran belum dikonfigurasi. Hubungi admin.');
         }
+
+        $user = $request->user();
+        $catalog = Catalog::findOrFail($validated['catalog_id']);
+        $address = $user->userAddress;
+        $fullAddress = $address ? implode(', ', array_filter([
+            $address->address, $address->kecamatan, $address->city,
+            $address->province, $address->postal_code,
+        ])) : null;
 
         $order = Order::create([
             'user_id' => $user->id,
             'catalog_id' => $catalog->id,
-            'invoice_number' => $invoiceNumber,
-            'quantity' => $quantity,
-            'total_price' => $totalPrice,
+            'invoice_number' => 'INV'.strtoupper(bin2hex(random_bytes(10))),
+            'quantity' => (int) $validated['jumlah'],
+            'total_price' => $catalog->harga * (int) $validated['jumlah'],
             'address' => $fullAddress,
             'status' => 'pending',
         ]);
 
-        \Midtrans\Config::$serverKey = config('services.midtrans.server_key');
-        \Midtrans\Config::$isProduction = config('services.midtrans.is_production');
-        \Midtrans\Config::$isSanitized = true;
-        \Midtrans\Config::$is3ds = true;
-
-        $params = [
-            'transaction_details' => [
-                'order_id' => $order->invoice_number,
-                'gross_amount' => $order->total_price,
-            ],
-            'customer_details' => [
-                'first_name' => $user->name,
-                'email' => $user->email,
-            ],
-        ];
-
-        $snapToken = \Midtrans\Snap::getSnapToken($params);
-
-        // Save transaction id from Midtrans snap token response if available
-        if (isset($snapToken)) {
-            $order->transaction_id = $order->invoice_number; // Use invoice_number as transaction_id for consistency
-            $order->snap_token = $snapToken;
-            $order->save();
-        }
-
-        // Return order detail view with snap token
-        return view('order.detail', compact('order', 'snapToken'));
+        return redirect()->route('order.detail', $order);
     }
 
-    public function index()
+    public function index(): View
     {
-        $orders = Order::orderBy('id', 'asc')->get();
-
-        // Update order status from Midtrans for orders with transaction_id
-        foreach ($orders as $order) {
-            if ($order->transaction_id) {
-                \Midtrans\Config::$serverKey = config('services.midtrans.server_key');
-                \Midtrans\Config::$isProduction = config('services.midtrans.is_production');
-                \Midtrans\Config::$isSanitized = true;
-                \Midtrans\Config::$is3ds = true;
-
-                try {
-                    $statusResponse = \Midtrans\Transaction::status($order->transaction_id);
-                    $order->status = $statusResponse->transaction_status ?? $order->status;
-                    $order->save();
-                } catch (\Exception $e) {
-                    // Log error or handle exception as needed
-                }
-            }
-        }
-
-        // Generate snap tokens for pending orders without transaction_id
-        foreach ($orders as $order) {
-            if ($order->status === 'pending' && !$order->transaction_id) {
-                $params = [
-                    'transaction_details' => [
-                        'order_id' => $order->invoice_number . '-' . time(), // unique order_id per payment attempt
-                        'gross_amount' => $order->total_price,
-                    ],
-                    'customer_details' => [
-                        'first_name' => $order->user->name,
-                        'email' => $order->user->email,
-                    ],
-                ];
-
-                $order->snapToken = \Midtrans\Snap::getSnapToken($params);
-            } else {
-                $order->snapToken = null;
-            }
-        }
+        // Never reveal another customer's orders.
+        $orders = Order::with('catalog')
+            ->where('user_id', Auth::id())
+            ->latest('id')
+            ->get();
 
         return view('order.index', compact('orders'));
     }
 
-    public function detail($id)
+    public function detail($id): View
     {
-        $order = Order::with('user.userAddress')->findOrFail($id);
+        $order = Order::with(['catalog', 'user.userAddress'])
+            ->where('user_id', Auth::id())
+            ->findOrFail($id);
 
-        // Fetch latest transaction status from Midtrans
-        if ($order->transaction_id) {
-            \Midtrans\Config::$serverKey = config('services.midtrans.server_key');
-            \Midtrans\Config::$isProduction = config('services.midtrans.is_production');
-            \Midtrans\Config::$isSanitized = true;
-            \Midtrans\Config::$is3ds = true;
+        $snapToken = null;
 
-            try {
-                $statusResponse = \Midtrans\Transaction::status($order->transaction_id);
-                $order->status = $statusResponse->transaction_status ?? $order->status;
-                $order->save();
-            } catch (\Exception $e) {
-                // Log error or handle exception as needed
+        if ($order->status === 'pending') {
+            if (config('services.midtrans.server_key') && config('services.midtrans.client_key')) {
+                $this->configureMidtrans();
+
+                // Refresh server-side status when a transaction has already been created.
+                if ($order->transaction_id) {
+                    try {
+                        $response = Transaction::status($order->invoice_number);
+                        $status = $response->transaction_status ?? null;
+                        if ($status === 'capture') {
+                            $status = ($response->fraud_status ?? 'accept') === 'accept' ? 'settlement' : 'pending';
+                        }
+                        if (in_array($status, ['settlement', 'pending', 'deny', 'expire', 'cancel', 'refund', 'partial_refund', 'failure'], true)) {
+                            $order->update(['status' => $status]);
+                        }
+                    } catch (Throwable $exception) {
+                        Log::warning('Midtrans status check failed', [
+                            'order_id' => $order->id,
+                            'error' => $exception->getMessage(),
+                        ]);
+                    }
+                }
+
+                if ($order->status === 'pending') {
+                    try {
+                        $snapToken = $order->snap_token;
+
+                        if (!$snapToken) {
+                            $snapToken = Snap::getSnapToken([
+                                'transaction_details' => [
+                                    'order_id' => $order->invoice_number,
+                                    'gross_amount' => (int) $order->total_price,
+                                ],
+                                'customer_details' => [
+                                    'first_name' => $order->user->name,
+                                    'email' => $order->user->email,
+                                ],
+                            ]);
+
+                            $order->update([
+                                'transaction_id' => $order->invoice_number,
+                                'snap_token' => $snapToken,
+                            ]);
+                        }
+                    } catch (Throwable $exception) {
+                        Log::error('Midtrans Snap token request failed', [
+                            'order_id' => $order->id,
+                            'error' => $exception->getMessage(),
+                        ]);
+                    }
+                }
             }
         }
 
-        $snapToken = null;
-        if ($order->status === 'pending') {
-            $userAddress = $order->user->userAddress;
-
-            $params = [
-                'transaction_details' => [
-                    'order_id' => $order->invoice_number,
-                    'gross_amount' => $order->total_price,
-                ],
-                'customer_details' => [
-                    'first_name' => $order->user->name,
-                    'email' => $order->user->email,
-                    'shipping_address' => [
-                        'address' => $userAddress->address ?? '',
-                        'city' => $userAddress->city ?? '',
-                        'postal_code' => $userAddress->postal_code ?? '',
-                        'country_code' => $userAddress->country ?? '',
-                    ],
-                ],
-            ];
-
-            $snapToken = \Midtrans\Snap::getSnapToken($params);
-        }
-
         return view('order.detail', compact('order', 'snapToken'));
-
     }
 
-    public function submitRating(Request $request, Order $order)
+    private function configureMidtrans(): void
     {
-        $request->validate([
-            'rating' => 'required|integer|min:1|max:5',
-            'review' => 'required|string|max:500'
-        ]);
-    
-        $order->update([
-            'rating' => $request->rating,
-            'review' => $request->review
-        ]);
-    
-        return redirect()->back()->with('success', 'Terima kasih atas rating dan review Anda!');
+        Config::$serverKey = config('services.midtrans.server_key');
+        Config::$isProduction = filter_var(config('services.midtrans.is_production', false), FILTER_VALIDATE_BOOLEAN);
+        Config::$isSanitized = true;
+        Config::$is3ds = true;
     }
 }
