@@ -8,6 +8,6 @@ use Illuminate\Http\Request;
 class InputExchangeController extends Controller
 {
     public function index(){
-        return view('admin.inputexchange');
+        return view('Admin.inputexchange');
     }
 }

@@ -13,13 +13,13 @@ class InputArticlesController extends Controller
     public function index()
     {
         $articles = Article::all();
-        return view('admin.inputarticles', compact('articles'));
+        return view('Admin.inputarticles', compact('articles'));
     }
 
     // Menampilkan form untuk membuat artikel baru
     public function create()
     {
-        return view('admin.articles.create');
+        return view('Admin.articles.create');
     }
 
     // Menyimpan artikel baru ke database
@@ -49,7 +49,7 @@ class InputArticlesController extends Controller
     // Menampilkan form untuk mengedit artikel
     public function edit(Article $article)
     {
-        return view('admin.articles.edit', compact('article'));
+        return view('Admin.articles.edit', compact('article'));
     }
 
     // Memperbarui artikel yang ada

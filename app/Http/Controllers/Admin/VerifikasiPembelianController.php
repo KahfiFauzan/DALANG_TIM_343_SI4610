@@ -9,7 +9,7 @@ class VerifikasiPembelianController extends Controller
 {
     public function index()
     {
-        return view('admin.verifikasi-pembelian.index');
+        return view('Admin.verifikasi-pembelian.index');
     }
 
     public function store(Request $request)

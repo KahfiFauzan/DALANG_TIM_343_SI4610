@@ -33,14 +33,14 @@ class RecapController extends Controller
                 return Excel::download(new OrdersExport($orders), $fileName);
             } elseif ($exportType === 'pdf') {
                 $fileName = 'orders_recap_' . date('F_Y') . '.pdf';
-                $pdf = PDF::loadView('admin.orders.recap_pdf', compact('orders'));
+                $pdf = PDF::loadView('Admin.orders.recap_pdf', compact('orders'));
                 return $pdf->download($fileName);
             }
         }
 
         // Paginate results
         $orders = $query->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
-        return view('admin.orders.recap', compact('orders'));
+        return view('Admin.orders.recap', compact('orders'));
     }
 
     public function updateShipping(Request $request, Order $order)

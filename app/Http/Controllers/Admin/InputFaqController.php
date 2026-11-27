@@ -11,12 +11,12 @@ class InputFaqController extends Controller
 {
     public function index(){
         $faqs = Faq::latest()->get();
-        return view('admin.inputfaq', compact('faqs'));
+        return view('Admin.inputfaq', compact('faqs'));
     }
 
     public function create()
     {
-        return view('admin.faqs.create');
+        return view('Admin.faqs.create');
     }
 
     public function store(Request $request)
@@ -38,7 +38,7 @@ class InputFaqController extends Controller
 
     public function edit(Faq $faq)
     {
-        return view('admin.faqs.edit', compact('faq'));
+        return view('Admin.faqs.edit', compact('faq'));
     }
 
     public function update(Request $request, Faq $faq)

@@ -23,7 +23,7 @@
     <div style="text-align: center; margin-bottom: 20px;">
         <img src="{{ public_path('image/logodalang.png') }}" alt="Logo Dalang" style="width: 150px; display: inline-block;">
     </div>
-    <h3 style="text-align: center; margin-bottom: 20px;">Recap Penjualan di Bulan {{ $orders->first()->created_at->format(' F ') }}</h3>
+    <h3 style="text-align: center; margin-bottom: 20px;">Recap Penjualan di Bulan {{ $orders->first()?->created_at?->format('F Y') ?? (request('month') ?: 'Semua Bulan') }}</h3>
     <table>
         <thead>
             <tr>

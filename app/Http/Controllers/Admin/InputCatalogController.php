@@ -12,12 +12,12 @@ class InputCatalogController extends Controller
     public function index()
 {
     $catalogs = Catalog::all(); // ambil semua data catalog
-    return view('admin.inputcatalog', compact('catalogs'));
+    return view('Admin.inputcatalog', compact('catalogs'));
 }
 
     public function create()
     {
-        return view('admin.barang.create');
+        return view('Admin.barang.create');
     }
 
     public function store(Request $request)
@@ -43,7 +43,7 @@ class InputCatalogController extends Controller
 
     public function edit(Catalog $catalog)
     {
-        return view('admin.barang.edit', compact('catalog'));
+        return view('Admin.barang.edit', compact('catalog'));
     }
 
     public function update(Request $request, Catalog $catalog)

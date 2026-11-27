@@ -28,7 +28,7 @@ class DashboardController extends Controller
                       ->get();
 
         // Kirim semua data ke view admin.dashboard
-        return view('admin.dashboard', compact(
+        return view('Admin.dashboard', compact(
             'contacts', 
             'exchanges', 
             'totalUsers', 
