@@ -13,6 +13,17 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     /**
+     * Keep the default role available on newly instantiated models, not only
+     * after a reload from the database. Registration logs in the new model
+     * immediately, and user-role middleware needs the role at that point.
+     *
+     * Do not add usertype to $fillable: roles must not be user-editable.
+     */
+    protected $attributes = [
+        'usertype' => 'user',
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>

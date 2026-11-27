@@ -42,6 +42,7 @@ class CustomerPrivacyTest extends TestCase
     {
         $owner = User::factory()->create();
         $stranger = User::factory()->create();
+        $this->assertSame('user', $stranger->usertype);
         $order = $this->makeOrder($owner);
 
         $this->actingAs($stranger)->get('/orders')->assertDontSee($order->invoice_number);

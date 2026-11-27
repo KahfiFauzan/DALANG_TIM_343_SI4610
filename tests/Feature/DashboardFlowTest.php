@@ -33,6 +33,7 @@ class DashboardFlowTest extends TestCase
 
         $response->assertRedirect(route('user.dashboard'));
         $this->assertAuthenticated();
+        $this->assertSame('user', auth()->user()->usertype);
         $this->get('/dashboard')->assertRedirect(route('user.dashboard'));
         $this->get('/user/dashboard')->assertOk()->assertSee('Selamat Datang di WEBSITE DALANG!');
 
