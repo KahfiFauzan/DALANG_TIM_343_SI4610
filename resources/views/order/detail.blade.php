@@ -21,13 +21,16 @@
 
                 <h4 class="mb-3">Alamat Pengiriman</h4>
                 <p>{{ $order->address ?: 'Alamat pengiriman belum tersedia.' }}</p>
+                @if(blank($order->address))
+                    <p><a href="{{ route('profile.edit') }}" class="text-success text-decoration-underline">Lengkapi alamat di Profil</a></p>
+                @endif
 
                 <div class="text-end">
                     @if($order->status === 'pending' && $snapToken)
                         <button id="pay-button" type="button" class="btn btn-success px-4 py-2 fw-bold">Bayar Sekarang</button>
                     @elseif($order->status === 'pending')
                         <div class="alert alert-warning text-start">
-                            Pembayaran belum dapat diproses. Periksa konfigurasi Midtrans atau coba muat ulang halaman.
+                            {{ $paymentError ?: 'Pembayaran belum dapat diproses. Silakan coba lagi atau hubungi admin.' }}
                         </div>
                     @endif
                     <a href="{{ route('order.index') }}" class="btn btn-outline-secondary px-4 py-2 fw-bold">Daftar Pesanan</a>

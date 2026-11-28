@@ -66,6 +66,21 @@
                         <div class="alert alert-danger">{{ session('error') }}</div>
                     @endif
 
+                    @php
+                        $shippingProfile = auth()->user()->userAddress;
+                        $hasShippingAddress = $shippingProfile
+                            && filled($shippingProfile->address)
+                            && filled($shippingProfile->city)
+                            && filled($shippingProfile->province);
+                    @endphp
+
+                    @unless($hasShippingAddress)
+                        <div class="alert alert-warning" role="alert">
+                            Alamat pengiriman belum lengkap. Isi alamat, kota, dan provinsi di
+                            <a class="alert-link" href="{{ route('profile.edit') }}">Profil</a> sebelum checkout.
+                        </div>
+                    @endunless
+
                     {{-- Form Pemesanan --}}
                     <form action="{{ route('order.store') }}" method="POST" class="mt-1">
                         @csrf
@@ -73,14 +88,15 @@
 
                         <div class="mb-3">
                             <label for="jumlah" class="form-label fw-semibold small">Jumlah</label>
-                            <input type="number" name="jumlah" id="jumlah" min="1" value="1"
+                            <input type="number" name="jumlah" id="jumlah" min="1" max="1000" value="{{ old('jumlah', 1) }}"
                                 class="form-control text-center border border-success rounded"
                                 style="width: 100px; border-width: 1px;">
                         </div>
 
                         <button type="submit"
                             class="btn btn-success fw-bold px-4 py-2"
-                            style="border: none;">
+                            style="border: none;"
+                            @disabled(!$hasShippingAddress)>
                             Beli Sekarang
                         </button>
                     </form>

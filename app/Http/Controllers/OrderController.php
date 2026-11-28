@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Catalog;
 use App\Models\Order;
+use App\Models\UserAddress;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -28,11 +29,16 @@ class OrderController extends Controller
             'jumlah' => ['required', 'integer', 'min:1', 'max:1000'],
         ]);
 
+        $user = $request->user();
+
         if (!config('services.midtrans.server_key') || !config('services.midtrans.client_key')) {
-            return back()->withInput()->with('error', 'Pembayaran belum dikonfigurasi. Hubungi admin.');
+            return back()->withInput()->with('error', 'Midtrans belum diatur. Admin perlu mengisi Server Key dan Client Key Sandbox di .env.');
         }
 
-        $user = $request->user();
+        if (!$this->hasShippingAddress($user->userAddress)) {
+            return back()->withInput()->with('error', 'Alamat pengiriman belum lengkap. Isi alamat, kota, dan provinsi di halaman Profil sebelum checkout.');
+        }
+
         $catalog = Catalog::findOrFail($validated['catalog_id']);
         $address = $user->userAddress;
         $fullAddress = $address ? implode(', ', array_filter([
@@ -71,9 +77,26 @@ class OrderController extends Controller
             ->findOrFail($id);
 
         $snapToken = null;
+        $paymentError = null;
+
+        // Pending orders from earlier versions may not have an address snapshot.
+        if ($order->status === 'pending' && blank($order->address) && $this->hasShippingAddress($order->user->userAddress)) {
+            $address = $order->user->userAddress;
+            $order->update(['address' => implode(', ', array_filter([
+                $address->address,
+                $address->kecamatan,
+                $address->city,
+                $address->province,
+                $address->postal_code,
+            ]))]);
+        }
 
         if ($order->status === 'pending') {
-            if (config('services.midtrans.server_key') && config('services.midtrans.client_key')) {
+            if (blank($order->address)) {
+                $paymentError = 'Alamat pengiriman belum lengkap. Simpan alamat, kota, dan provinsi di Profil, lalu muat ulang halaman ini.';
+            } elseif (!config('services.midtrans.server_key') || !config('services.midtrans.client_key')) {
+                $paymentError = 'Midtrans belum dikonfigurasi. Admin perlu mengisi MIDTRANS_SERVER_KEY dan MIDTRANS_CLIENT_KEY pada file .env.';
+            } else {
                 $this->configureMidtrans();
 
                 // Refresh server-side status when a transaction has already been created.
@@ -111,6 +134,10 @@ class OrderController extends Controller
                                 ],
                             ]);
 
+                            if (!is_string($snapToken) || trim($snapToken) === '') {
+                                throw new \RuntimeException('Midtrans returned an empty Snap token');
+                            }
+
                             $order->update([
                                 'transaction_id' => $order->invoice_number,
                                 'snap_token' => $snapToken,
@@ -121,12 +148,26 @@ class OrderController extends Controller
                             'order_id' => $order->id,
                             'error' => $exception->getMessage(),
                         ]);
+
+                        $snapToken = null;
+                        $message = strtolower($exception->getMessage());
+                        $paymentError = str_contains($message, '401') || str_contains($message, 'unauthorized')
+                            ? 'Kredensial Midtrans ditolak (401). Cocokkan Server Key, Client Key, dan mode Sandbox atau Production.'
+                            : 'Token Midtrans gagal dibuat. Admin dapat melihat penyebab lengkap di storage/logs/laravel.log.';
                     }
                 }
             }
         }
 
-        return view('order.detail', compact('order', 'snapToken'));
+        return view('order.detail', compact('order', 'snapToken', 'paymentError'));
+    }
+
+    private function hasShippingAddress(?UserAddress $address): bool
+    {
+        return $address !== null
+            && filled($address->address)
+            && filled($address->city)
+            && filled($address->province);
     }
 
     private function configureMidtrans(): void
