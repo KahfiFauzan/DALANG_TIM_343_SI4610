@@ -16,7 +16,16 @@
                 <p><strong>Nama Produk:</strong> {{ $order->catalog->nama }}</p>
                 <p><strong>Jumlah:</strong> {{ $order->quantity }}</p>
                 <p><strong>Total Harga:</strong> Rp {{ number_format($order->total_price, 0, ',', '.') }}</p>
-                <p><strong>Status:</strong> {{ ucfirst($order->status) }}</p>
+                @if($order->status === 'demo_paid')
+                    <div class="alert alert-success">
+                        <strong>Pembayaran Berhasil (DEMO)</strong> — Tidak ada uang yang dipindahkan.
+                    </div>
+                @else
+                    <p><strong>Status:</strong> {{ ucfirst($order->status) }}</p>
+                @endif
+                @if($order->payment_method === 'demo_qr')
+                    <p class="text-primary fw-semibold">Metode: QR Demo (bukan QRIS resmi)</p>
+                @endif
                 <hr class="my-4">
 
                 <h4 class="mb-3">Alamat Pengiriman</h4>
@@ -26,7 +35,17 @@
                 @endif
 
                 <div class="text-end">
-                    @if($order->status === 'pending' && $snapToken)
+                    @if($order->status === 'pending' && $order->payment_method === 'demo_qr' && $demoQrUrl)
+                        <div class="alert alert-info text-center">
+                            <h4>QR DEMO — bisa scan dengan kamera HP</h4>
+                            <p>QR ini bukan QRIS untuk transfer uang asli. Scan untuk membuka halaman simulasi pembayaran DALANG.</p>
+                            <div id="demo-qr-code" class="d-inline-flex bg-white p-3 rounded shadow-sm"></div>
+                            <p id="demo-qr-error" class="text-danger mt-2 d-none">QR belum termuat. Gunakan tautan langsung di bawah.</p>
+                            <p class="small mt-3">Menunggu konfirmasi dari HP... halaman akan berubah otomatis saat simulasi berhasil.</p>
+                            <a href="{{ $demoQrUrl }}" target="_blank" rel="noopener noreferrer" class="text-success text-decoration-underline">Buka halaman pembayaran demo</a>
+                            <p class="small text-muted mt-2">QR berlaku satu jam. Agar bisa dipindai HP, gunakan APP_URL yang dapat dijangkau melalui Wi-Fi atau HTTPS publik.</p>
+                        </div>
+                    @elseif($order->status === 'pending' && $snapToken)
                         <button id="pay-button" type="button" class="btn btn-success px-4 py-2 fw-bold">Bayar Sekarang</button>
                     @elseif($order->status === 'pending')
                         <div class="alert alert-warning text-start">
@@ -99,3 +118,35 @@
         </script>
     @endif
 </x-app-layout>
+
+@if($order->status === 'pending' && $order->payment_method === 'demo_qr' && $demoQrUrl)
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const target = document.getElementById('demo-qr-code');
+            if (target && window.QRCode) {
+                new QRCode(target, { text: @js($demoQrUrl), width: 220, height: 220, correctLevel: QRCode.CorrectLevel.H });
+            } else {
+                document.getElementById('demo-qr-error')?.classList.remove('d-none');
+            }
+
+            const poller = window.setInterval(async function () {
+                try {
+                    const response = await fetch(@js($demoStatusUrl), {
+                        headers: { 'Accept': 'application/json' },
+                        credentials: 'same-origin',
+                        cache: 'no-store'
+                    });
+                    if (!response.ok) return;
+                    const state = await response.json();
+                    if (state.status === 'demo_paid') {
+                        window.clearInterval(poller);
+                        window.location.reload();
+                    }
+                } catch (_) {
+                    // Ignore temporary connection failures.
+                }
+            }, 3500);
+        });
+    </script>
+@endif

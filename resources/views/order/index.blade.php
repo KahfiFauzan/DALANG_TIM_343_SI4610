@@ -19,6 +19,8 @@
                                     <span class="badge bg-warning px-2 py-1">Pending</span>
                                 @elseif ($order->status === 'settlement')
                                     <span class="badge bg-success px-2 py-1">Success</span>
+                                @elseif ($order->status === 'demo_paid')
+                                    <span class="badge bg-info px-2 py-1">Berhasil (DEMO)</span>
                                 @else
                                     <span class="badge bg-danger px-2 py-1">Expired</span>
                                 @endif
@@ -27,7 +29,10 @@
 
                         <div class="flex justify-between mb-2">
                             <div>
-                                <div><strong>{{ $order->catalog->nama }}</strong></div> 
+                                <div><strong>{{ $order->catalog->nama }}</strong></div>
+                                @if($order->payment_method === 'demo_qr')
+                                    <div class="text-xs text-primary">QR Demo — bukan pembayaran uang asli</div>
+                                @endif 
                                 <div class="text-xs text-gray-600">
                                     {{ $order->quantity }} Barang x Rp{{ number_format($order->total_price / $order->quantity, 0, ',', '.') }}
                                 </div>

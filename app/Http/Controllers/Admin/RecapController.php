@@ -14,7 +14,7 @@ class RecapController extends Controller
     public function recapAdminOrders(Request $request)
     {
         $query = Order::query()
-            ->whereIn('status', ['pending', 'settlement']);
+            ->whereIn('status', ['pending', 'settlement', 'demo_paid']);
 
         // Filter by month if provided
         if ($request->has('month') && $request->month != '') {

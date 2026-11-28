@@ -31,6 +31,7 @@
                             <th class="border border-gray-300 px-4 py-2">Invoice Number</th>
                             <th class="border border-gray-300 px-4 py-2">Date</th>
                             <th class="border border-gray-300 px-4 py-2">Status</th>
+                            <th class="border border-gray-300 px-4 py-2">Metode Pembayaran</th>
                             <th class="border border-gray-300 px-4 py-2">Pengiriman</th>
                             <th class="border border-gray-300 px-4 py-2">Product</th>
                             <th class="border border-gray-300 px-4 py-2">Quantity</th>
@@ -47,9 +48,14 @@
                                     <span class="badge bg-warning px-2 py-1">Pending</span>
                                 @elseif ($order->status === 'settlement')
                                     <span class="badge bg-success px-2 py-1">Success</span>
+                                @elseif ($order->status === 'demo_paid')
+                                    <span class="badge bg-info px-2 py-1">Berhasil (DEMO)</span>
                                 @else
                                     <span class="badge bg-danger px-2 py-1">Expired</span>
                                 @endif
+                            </td>
+                            <td class="border border-gray-300 px-4 py-2">
+                                {{ $order->payment_method === 'demo_qr' ? 'QR Demo (simulasi)' : 'Midtrans' }}
                             </td>
                             <td class="border border-gray-300 px-4 py-2">
                                 <form method="POST" action="{{ route('admin.orders.updateShipping', $order->id) }}">
