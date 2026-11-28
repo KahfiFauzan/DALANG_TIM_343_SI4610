@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
 use Midtrans\Config;
 use Midtrans\Snap;
@@ -31,8 +32,9 @@ class OrderController extends Controller
 
         $user = $request->user();
 
-        if (!config('services.midtrans.server_key') || !config('services.midtrans.client_key')) {
-            return back()->withInput()->with('error', 'Midtrans belum diatur. Admin perlu mengisi Server Key dan Client Key Sandbox di .env.');
+        $demoMode = $this->demoEnabled();
+        if (!$demoMode && (!config('services.midtrans.server_key') || !config('services.midtrans.client_key'))) {
+            return back()->withInput()->with('error', 'Pembayaran belum aktif. Aktifkan DEMO_QR_ENABLED=true di .env untuk simulasi QR atau konfigurasikan gateway pembayaran nyata.');
         }
 
         if (!$this->hasShippingAddress($user->userAddress)) {
@@ -54,6 +56,7 @@ class OrderController extends Controller
             'total_price' => $catalog->harga * (int) $validated['jumlah'],
             'address' => $fullAddress,
             'status' => 'pending',
+            'payment_method' => $demoMode ? 'demo_qr' : 'midtrans',
         ]);
 
         return redirect()->route('order.detail', $order);
@@ -78,6 +81,8 @@ class OrderController extends Controller
 
         $snapToken = null;
         $paymentError = null;
+        $demoQrUrl = null;
+        $demoStatusUrl = null;
 
         // Pending orders from earlier versions may not have an address snapshot.
         if ($order->status === 'pending' && blank($order->address) && $this->hasShippingAddress($order->user->userAddress)) {
@@ -91,7 +96,21 @@ class OrderController extends Controller
             ]))]);
         }
 
-        if ($order->status === 'pending') {
+        if ($order->status === 'pending' && $order->payment_method === 'demo_qr') {
+            if (!$this->demoEnabled()) {
+                $paymentError = 'QR Demo dinonaktifkan. Atur DEMO_QR_ENABLED=true di .env untuk testing.';
+            } elseif (blank($order->address)) {
+                $paymentError = 'Lengkapi alamat pengiriman pada halaman Profil sebelum melanjutkan simulasi.';
+            } else {
+                $path = URL::temporarySignedRoute(
+                    'demo.payment.show', now()->addHour(), ['order' => $order->id], absolute: false
+                );
+                $demoQrUrl = rtrim((string) config('app.url'), '/') . $path;
+                $demoStatusUrl = route('demo.order.status', $order->id);
+            }
+        }
+
+        if ($order->status === 'pending' && $order->payment_method !== 'demo_qr') {
             if (blank($order->address)) {
                 $paymentError = 'Alamat pengiriman belum lengkap. Simpan alamat, kota, dan provinsi di Profil, lalu muat ulang halaman ini.';
             } elseif (!config('services.midtrans.server_key') || !config('services.midtrans.client_key')) {
@@ -159,7 +178,13 @@ class OrderController extends Controller
             }
         }
 
-        return view('order.detail', compact('order', 'snapToken', 'paymentError'));
+        return view('order.detail', compact('order', 'snapToken', 'paymentError', 'demoQrUrl', 'demoStatusUrl'));
+    }
+
+    private function demoEnabled(): bool
+    {
+        return (bool) config('services.demo_qr.enabled')
+            && !filter_var(config('services.midtrans.is_production'), FILTER_VALIDATE_BOOLEAN);
     }
 
     private function hasShippingAddress(?UserAddress $address): bool

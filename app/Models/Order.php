@@ -20,6 +20,7 @@ class Order extends Model
         'total_price',
         'address',
         'status',
+        'payment_method',
         'snap_token',
         'shipping_status',
         'shipping_location',

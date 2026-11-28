@@ -36,6 +36,11 @@ return [
     ],
 
 
+    // A scannable demonstration link; this must never be presented as a real QRIS.
+    'demo_qr' => [
+        'enabled' => env('DEMO_QR_ENABLED', false),
+    ],
+
     'midtrans' => [
         'server_key' => env('MIDTRANS_SERVER_KEY'),
         'client_key' => env('MIDTRANS_CLIENT_KEY'),

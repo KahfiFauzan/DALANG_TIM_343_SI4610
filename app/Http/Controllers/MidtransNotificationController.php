@@ -37,6 +37,11 @@ class MidtransNotificationController extends Controller
             return response()->json(['message' => 'Order not found'], 404);
         }
 
+        // A demo confirmation never becomes a real gateway settlement.
+        if ($order->payment_method !== 'midtrans') {
+            return response()->json(['message' => 'Not a Midtrans order'], 409);
+        }
+
         if (!is_numeric($grossAmount) || abs((float) $grossAmount - (float) $order->total_price) > 0.01) {
             return response()->json(['message' => 'Payment amount mismatch'], 422);
         }

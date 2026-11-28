@@ -11,6 +11,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\FavoriteController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\DemoPaymentController;
 use App\Http\Controllers\MidtransNotificationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RatingController;
@@ -31,6 +32,12 @@ Route::get('/', function () {
 Route::view('/about', 'about')->name('about');
 Route::get('/contact', [ContactController::class, 'create'])->name('contact.create');
 Route::post('/contact', [ContactController::class, 'store'])->name('contact.store');
+
+// A QR demo opens this short-lived signed URL on a phone, not a real QRIS payment.
+Route::get('/demo-payment/{order}', [DemoPaymentController::class, 'show'])
+    ->middleware(['signed:relative', 'throttle:30,1'])->name('demo.payment.show');
+Route::post('/demo-payment/{order}/confirm', [DemoPaymentController::class, 'complete'])
+    ->middleware(['signed:relative', 'throttle:10,1'])->name('demo.payment.complete');
 
 // Signed payment gateway callback. Public endpoint; signature is validated in the controller.
 Route::post('/midtrans/notification', MidtransNotificationController::class)->name('midtrans.notification');
@@ -66,6 +73,7 @@ Route::middleware(['auth', 'userMiddleware'])->group(function () {
     Route::get('/orders', [OrderController::class, 'index'])->name('order.index');
     Route::get('/order/{id}/location', [OrderController::class, 'detail'])->name('order.location');
     Route::get('/order/{id}', [OrderController::class, 'detail'])->name('order.detail');
+    Route::get('/order/{order}/demo-status', [DemoPaymentController::class, 'status'])->name('demo.order.status');
     Route::post('/order/{orderId}/rating', [RatingController::class, 'submitRating'])->name('order.rating');
 
     Route::get('/cart', [CartController::class, 'index'])->name('cart');
