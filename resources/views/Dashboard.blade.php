@@ -192,31 +192,35 @@
             </div>
         </div>
 
-        <!-- Produk Kami -->
+        <!-- Produk diambil dari katalog, bukan kartu demo -->
         <div class="produk-container" data-aos="zoom-in-up" data-aos-delay="700">
             <h2 style="font-size: 30px; font-weight: bold; color: #299E63;">Produk Kami</h2>
-            <p class="produk-subtitle">Barang terbuat dari sampah yang bisa didaur ulang</p>
+            <p class="produk-subtitle">Barang daur ulang yang tersedia untuk dibeli</p>
             <div class="produk-list">
-                <div class="produk-card" data-aos="fade-up" data-aos-delay="800">
-                    <img src="{{ asset('image/produk/display1.png') }}" alt="Tas" />
-                    <h3>Tas</h3>
-                    <p>Rp. 75.000</p>
-                </div>
-                <div class="produk-card" data-aos="fade-up" data-aos-delay="900">
-                    <img src="{{ asset('image/produk/display2.png') }}" alt="Lampu" />
-                    <h3>Lampu</h3>
-                    <p>Rp. 50.000</p>
-                </div>
-                <div class="produk-card" data-aos="fade-up" data-aos-delay="1000">
-                    <img src="{{ asset('image/produk/display4.png') }}" alt="Sandal" />
-                    <h3>Sandal</h3>
-                    <p>Rp. 25.000</p>
-                </div>
+                @forelse ($catalogs as $catalog)
+                    <div class="produk-card" data-aos="fade-up">
+                        @if($catalog->gambar)
+                            <img src="{{ asset('storage/catalogs/' . $catalog->gambar) }}"
+                                 alt="{{ $catalog->nama }}" loading="lazy">
+                        @else
+                            <div class="d-flex align-items-center justify-content-center bg-white rounded mb-3"
+                                 style="width: 150px; height: 150px; color: #6b7280;">Belum ada foto</div>
+                        @endif
+                        <h3>{{ $catalog->nama }}</h3>
+                        <p>Rp {{ number_format($catalog->harga, 0, ',', '.') }}</p>
+                        <a href="{{ route('order.create', $catalog) }}"
+                           class="btn btn-success mt-3 rounded-pill px-4">🛒 Beli Sekarang</a>
+                    </div>
+                @empty
+                    <div class="text-center text-muted py-4">
+                        <p>Produk belum tersedia. Silakan kembali setelah admin menambah barang.</p>
+                    </div>
+                @endforelse
             </div>
 
             <div class="lihat-barang-lainnya-wrapper" data-aos="fade-up" data-aos-delay="1100">
-                <a href="{{ url('/catalog') }}" class="btn-barang-lainnya">
-                    <i class="fas fa-shopping-cart"></i> Lihat Barang Lainnya
+                <a href="{{ route('user.catalog') }}" class="btn-barang-lainnya">
+                    <i class="fas fa-shopping-cart"></i> Lihat Semua Barang
                 </a>
             </div>
         </div>

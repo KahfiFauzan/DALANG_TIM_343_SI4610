@@ -24,8 +24,8 @@ class InputCatalogController extends Controller
     {
         $request->validate([
             'nama' => 'required|string|max:255',
-            'deskripsi' => 'required|string|max:255',
-            'harga' => 'required|numeric',
+            'deskripsi' => 'required|string|max:5000',
+            'harga' => 'required|numeric|min:1',
             'gambar' => 'required|image|mimes:jpeg,png,jpg,gif|max:2048',
         ]);
 

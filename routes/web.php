@@ -21,8 +21,13 @@ use App\Http\Controllers\User\FaqController;
 use App\Http\Controllers\User\UserController;
 use App\Http\Controllers\UserAddressController;
 use Illuminate\Support\Facades\Route;
+use App\Models\Catalog;
 
-Route::view('/', 'welcome')->name('home');
+Route::get('/', function () {
+    $catalogs = Catalog::query()->latest()->limit(3)->get();
+
+    return view('welcome', compact('catalogs'));
+})->name('home');
 Route::view('/about', 'about')->name('about');
 Route::get('/contact', [ContactController::class, 'create'])->name('contact.create');
 Route::post('/contact', [ContactController::class, 'store'])->name('contact.store');

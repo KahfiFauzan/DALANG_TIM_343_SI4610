@@ -10,6 +10,10 @@
                 </a>
             </div>
 
+            @if(session('success'))
+                <div class="alert alert-success mb-4" role="status">{{ session('success') }}</div>
+            @endif
+
             <!-- Card Table -->
             <div class="card shadow-sm border-0 rounded-4">
                 <div class="card-body p-4">
@@ -26,7 +30,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach ($catalogs as $catalog)
+                                @forelse ($catalogs as $catalog)
                                 <tr>
                                     <td>{{ $catalog->nama }}</td>
                                     <td>{{ $catalog->deskripsi }}</td>
@@ -52,7 +56,13 @@
                                         </div>
                                     </td>
                                 </tr>
-                                @endforeach
+                                @empty
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted py-4">
+                                            Belum ada produk. Klik "+ Tambah Barang Baru" untuk mengisi katalog.
+                                        </td>
+                                    </tr>
+                                @endforelse
                             </tbody>
                         </table>
                     </div>

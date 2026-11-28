@@ -311,34 +311,62 @@
         </div>
     </section>
 
-    <!-- Section Produk -->
+    <!-- Produk diambil dari database, bukan gambar atau harga contoh -->
     <section class="produk-section" data-aos="fade-up" data-aos-delay="100">
         <div class="produk-container">
             <h2 class="produk-title">Produk Kami</h2>
-            <p class="produk-subtitle">Barang terbuat dari sampah yang bisa didaur ulang</p>
+            <p class="produk-subtitle">Barang daur ulang yang tersedia di katalog DALANG</p>
+
             <div class="produk-list">
-                <div class="produk-card">
-                    <img src="{{ asset('image/produk/display1.png') }}" alt="Tas" />
-                    <h3>Tas</h3>
-                    <p>Rp. 75.000</p>
-                </div>
-                <div class="produk-card">
-                    <img src="{{ asset('image/produk/display2.png') }}" alt="Lampu" />
-                    <h3>Lampu</h3>
-                    <p>Rp. 50.000</p>
-                </div>
-                <div class="produk-card">
-                    <img src="{{ asset('image/produk/display4.png') }}" alt="Sandal" />
-                    <h3>Sandal</h3>
-                    <p>Rp. 25.000</p>
-                </div>
+                @forelse ($catalogs as $catalog)
+                    <div class="produk-card">
+                        @if($catalog->gambar)
+                            <img src="{{ asset('storage/catalogs/' . $catalog->gambar) }}"
+                                 alt="{{ $catalog->nama }}"
+                                 loading="lazy">
+                        @else
+                            <div class="d-flex align-items-center justify-content-center mb-3 bg-light rounded"
+                                 style="height: 170px; width: 100%; color: #6b7280;">Foto produk belum tersedia</div>
+                        @endif
+                        <h3>{{ $catalog->nama }}</h3>
+                        <p>Rp {{ number_format($catalog->harga, 0, ',', '.') }}</p>
+
+                        @guest
+                            <a class="btn btn-success mt-3" href="{{ route('login') }}">Login untuk Membeli</a>
+                        @else
+                            @if(auth()->user()->usertype === 'admin')
+                                <a class="btn btn-success mt-3" href="{{ route('admin.inputcatalog.edit', $catalog) }}">Kelola Produk</a>
+                            @else
+                                <a class="btn btn-success mt-3" href="{{ route('order.create', $catalog) }}">🛒 Beli Sekarang</a>
+                            @endif
+                        @endguest
+                    </div>
+                @empty
+                    <div class="text-center text-muted py-4">
+                        <p>Belum ada produk di katalog. Produk akan tampil setelah admin menambahkannya.</p>
+                        @auth
+                            @if(auth()->user()->usertype === 'admin')
+                                <a href="{{ route('admin.inputcatalog.create') }}" class="btn btn-success mt-2">+ Tambah Barang</a>
+                            @endif
+                        @endauth
+                    </div>
+                @endforelse
             </div>
 
-            <!-- Tombol lihat barang lainnya -->
             <div class="lihat-barang-lainnya-wrapper">
-                <a href="{{'#' }}" class="btn-barang-lainnya">
-                    <i class="fas fa-shopping-cart"></i> Lihat Barang Lainnya
-                </a>
+                @guest
+                    <a href="{{ route('login') }}" class="btn-barang-lainnya">
+                        <i class="fas fa-shopping-cart"></i> Login untuk Lihat Katalog
+                    </a>
+                @else
+                    @if(auth()->user()->usertype === 'admin')
+                        <a href="{{ route('admin.inputcatalog') }}" class="btn-barang-lainnya">Kelola Seluruh Produk</a>
+                    @else
+                        <a href="{{ route('user.catalog') }}" class="btn-barang-lainnya">
+                            <i class="fas fa-shopping-cart"></i> Lihat Semua Barang
+                        </a>
+                    @endif
+                @endguest
             </div>
         </div>
     </section>
