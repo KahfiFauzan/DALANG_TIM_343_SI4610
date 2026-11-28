@@ -1,0 +1,4 @@
+# InfinityFree: web root is htdocs, Laravel serves only public/.
+RewriteEngine On
+RewriteRule ^storage/(.*)$ /storage/app/public/$1 [END]
+RewriteRule (.*) /public/$1 [L]
