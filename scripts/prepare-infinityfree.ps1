@@ -1,6 +1,6 @@
 # Windows PowerShell: prepare InfinityFree FTP upload directory for DALANG.
 # Run: powershell -ExecutionPolicy Bypass -File .\scripts\prepare-infinityfree.ps1
-# Re-run will recreate ONLY the generated deploy\infinityfree folder.
+# Re-run will rebuild deploy\infinityfree but preserve its .env and APP_KEY.
 param([switch]$SkipNpmInstall)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -21,6 +21,14 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'npm run build failed' }
 } finally { Pop-Location }
 
+# Keep the existing staged production configuration (including APP_KEY) on rebuild.
+# A newly generated APP_KEY would invalidate encrypted Laravel data and user sessions.
+$existingProductionEnv = $null
+$existingEnvPath = Join-Path $stage '.env'
+if (Test-Path -LiteralPath $existingEnvPath) {
+    $existingProductionEnv = [System.IO.File]::ReadAllText($existingEnvPath)
+    Write-Host 'Keeping existing production .env and APP_KEY in deployment folder.'
+}
 if (Test-Path -LiteralPath $output) { Remove-Item -LiteralPath $output -Recurse -Force }
 New-Item -Path $stage -ItemType Directory -Force | Out-Null
 $excluded = @(
@@ -44,15 +52,45 @@ foreach ($directory in @('storage\logs', 'storage\app\public', 'storage\framewor
     New-Item -Path (Join-Path $stage $directory) -ItemType Directory -Force | Out-Null
 }
 
-# A new production APP_KEY for initial deployment only. Do not change on redeploy.
-$templatePath = Join-Path $root '.env.infinityfree.example'
-if (-not (Test-Path -LiteralPath $templatePath)) { throw 'Missing .env.infinityfree.example. Run git pull origin main.' }
-$envText = Get-Content -LiteralPath $templatePath -Raw
-$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-$buffer = New-Object byte[] 32
-try { $rng.GetBytes($buffer) } finally { $rng.Dispose() }
-$key = 'base64:' + [Convert]::ToBase64String($buffer)
-$envText = [regex]::Replace($envText, '(?m)^APP_KEY=.*$', 'APP_KEY=' + $key)
+# Generate a production APP_KEY only on initial build; preserve on rebuild.
+if ($null -ne $existingProductionEnv) {
+    $envText = $existingProductionEnv
+} else {
+    $templatePath = Join-Path $root '.env.infinityfree.example'
+    if (-not (Test-Path -LiteralPath $templatePath)) { throw 'Missing .env.infinityfree.example. Run git pull origin main.' }
+    $envText = Get-Content -LiteralPath $templatePath -Raw
+    $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $buffer = New-Object byte[] 32
+    try { $rng.GetBytes($buffer) } finally { $rng.Dispose() }
+    $key = 'base64:' + [Convert]::ToBase64String($buffer)
+    $envText = [regex]::Replace($envText, '(?m)^APP_KEY=.*
+
+# Install production-only Composer packages in staging, not in local source.
+# Disable optimized classmap to avoid PHP file-size limits on InfinityFree.
+Push-Location $stage
+try {
+    & composer config optimize-autoloader false
+    if ($LASTEXITCODE -ne 0) { throw 'Composer config failed' }
+    & composer install --no-dev --prefer-dist --no-interaction --no-progress
+    if ($LASTEXITCODE -ne 0) { throw 'Composer install failed' }
+    & php artisan optimize:clear
+    if ($LASTEXITCODE -ne 0) { throw 'Laravel cache clear failed' }
+} finally { Pop-Location }
+
+$oversized = @(Get-ChildItem -Path $stage -Recurse -File -Filter '*.php' | Where-Object { $_.Length -gt 1MB })
+if ($oversized.Count -gt 0) {
+    Write-Warning 'InfinityFree may reject individual PHP files larger than 1 MB:'
+    $oversized | ForEach-Object { Write-Warning $_.FullName }
+}
+Write-Host 'BUILD FINISHED:' -ForegroundColor Green
+Write-Host $stage
+Write-Host '1. Edit staged .env with InfinityFree database credentials and Gmail App Password.'
+Write-Host '2. Export local MySQL to SQL, import using InfinityFree phpMyAdmin.'
+Write-Host '3. Upload the CONTENTS of local htdocs to remote /htdocs using FileZilla FTP.'
+Write-Host '4. Do NOT overwrite live .env or uploaded user images on later deployments.'
+Write-Host '5. Inspect deploy\infinityfree\htdocs\.env before every upload; never use placeholder credentials.'
+, 'APP_KEY=' + $key)
+}
 [System.IO.File]::WriteAllText((Join-Path $stage '.env'), $envText, (New-Object System.Text.UTF8Encoding($false)))
 
 # Install production-only Composer packages in staging, not in local source.

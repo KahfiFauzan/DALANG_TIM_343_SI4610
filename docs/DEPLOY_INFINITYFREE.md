@@ -17,13 +17,13 @@ Dalam VS Code PowerShell pada E:\DALANG_TIM_343_SI4610:
     php artisan migrate
     powershell -ExecutionPolicy Bypass -File .\scripts\prepare-infinityfree.ps1
 
-Composer, npm dan Artisan tidak tersedia pada server gratis InfinityFree. Script membuat folder deploy\infinityfree\htdocs dengan source, vendor produksi, aset Vite dan gambar katalog yang ada di local storage. Script tidak mengupload apa pun ke hosting dan tidak menyentuh database lokal. Menjalankan ulang akan menghapus hasil build lama di deploy\infinityfree.
+Composer, npm dan Artisan tidak tersedia pada server gratis InfinityFree. Script membuat folder deploy\infinityfree\htdocs dengan source, vendor produksi, aset Vite dan gambar katalog yang ada di local storage. Script tidak mengupload apa pun ke hosting dan tidak menyentuh database lokal. Menjalankan ulang akan membuat ulang hasil build di deploy\infinityfree, tetapi mempertahankan .env hasil build sebelumnya (termasuk APP_KEY dan konfigurasi database) bila ada. Hasil upload di hosting tidak diubah oleh script.
 
 ## 3. Konfigurasi .env produksi
 
 Edit deploy\infinityfree\htdocs\.env, bukan .env project lokal.
 
-Nilai APP_URL=https://dalangprjkt.infinityfreeapp.com, APP_ENV=production, APP_DEBUG=false, SESSION_DRIVER=file, CACHE_STORE=file, QUEUE_CONNECTION=sync sudah disiapkan. APP_KEY baru dibuat oleh script sekali untuk deployment awal; jangan ganti saat redeploy.
+Nilai APP_URL=https://dalangprjkt.infinityfreeapp.com, APP_ENV=production, APP_DEBUG=false, SESSION_DRIVER=file, CACHE_STORE=file, QUEUE_CONNECTION=sync sudah disiapkan. APP_KEY dibuat pada deployment awal dan dipertahankan script saat rebuild selama folder output lama masih ada. Jangan menimpa .env hosting yang sudah aktif.
 
 Isi placeholder database dengan data dari InfinityFree MySQL Databases:
 
